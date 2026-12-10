@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>GoFa 3D Viewer</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="scene-container"></div>
+    <div id="sidebar">
+      <h2>GoFa Robot Viewer</h2>
+      <p class="hint">Joint angles (radians, drag sliders)</p>
+      <div id="controls"></div>
+      <button id="reset-btn">Reset to zero</button>
+
+      <h3>Reference plane</h3>
+      <div id="plane-selector" class="plane-selector"></div>
+
+      <pre id="ee-readout"></pre>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
