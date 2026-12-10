@@ -1,5 +1,7 @@
 # Cách dùng repo này
 
+Repo của nhóm cho MANU2478 Advanced Robotics practical assignment (GoFa drawing task).
+
 ## 1. Xem tiến độ đang ở đâu
 
 Mở **`CHECKPOINTS.md`** trước tiên. Đó là roadmap 12 checkpoint của toàn bộ assignment (Problem 1, 2, 3), mỗi checkpoint ghi rõ "Làm gì / Dùng gì / Output". File này là nguồn tiến độ chính — đọc nó để biết đã làm tới đâu và bước tiếp theo là gì.
