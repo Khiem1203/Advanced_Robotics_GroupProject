@@ -1,0 +1,66 @@
+Torque Sensor Calibration Axis 1
+15000-500800
+Date: 2024-01-19
+Time: 10:48:55
+User: Default User
+Old Torque Sensor Offset Channel A: 17.2721
+New Torque Sensor Offset Channel A: 16.3379
+Old Torque Sensor Offset Channel B: -10.6077
+New Torque Sensor Offset Channel B: -11.9994
+--------------------------
+ 
+Torque Sensor Calibration Axis 2
+15000-500800
+Date: 2024-01-19
+Time: 10:48:57
+User: Default User
+Old Torque Sensor Offset Channel A: 17.5027
+New Torque Sensor Offset Channel A: 14.3116
+Old Torque Sensor Offset Channel B: -12.1066
+New Torque Sensor Offset Channel B: -11.2722
+--------------------------
+ 
+Torque Sensor Calibration Axis 3
+15000-500800
+Date: 2024-01-19
+Time: 10:48:59
+User: Default User
+Old Torque Sensor Offset Channel A: 19.9702
+New Torque Sensor Offset Channel A: 15.0537
+Old Torque Sensor Offset Channel B: -12.1066
+New Torque Sensor Offset Channel B: -11.6925
+--------------------------
+ 
+Torque Sensor Calibration Axis 4
+15000-500800
+Date: 2024-01-19
+Time: 10:49:04
+User: Default User
+Old Torque Sensor Offset Channel A: 5.3554
+New Torque Sensor Offset Channel A: 3.64214
+Old Torque Sensor Offset Channel B: -1.52604
+New Torque Sensor Offset Channel B: -3.04177
+--------------------------
+ 
+Torque Sensor Calibration Axis 5
+15000-500800
+Date: 2024-01-19
+Time: 10:49:23
+User: Default User
+Old Torque Sensor Offset Channel A: 7.80114
+New Torque Sensor Offset Channel A: 5.26085
+Old Torque Sensor Offset Channel B: -2.61259
+New Torque Sensor Offset Channel B: -3.001
+--------------------------
+ 
+Torque Sensor Calibration Axis 6
+15000-500800
+Date: 2024-01-19
+Time: 10:49:46
+User: Default User
+Old Torque Sensor Offset Channel A: 5.82746
+New Torque Sensor Offset Channel A: 3.4369
+Old Torque Sensor Offset Channel B: -2.01845
+New Torque Sensor Offset Channel B: -2.69307
+--------------------------
+ 

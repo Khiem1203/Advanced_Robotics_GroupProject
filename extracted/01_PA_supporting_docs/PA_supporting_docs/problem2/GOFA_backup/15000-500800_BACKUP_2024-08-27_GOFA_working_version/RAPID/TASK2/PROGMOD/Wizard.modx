@@ -1,0 +1,3140 @@
+MODULE Wizard
+
+
+    PROC main()
+        rInitialize;
+        rHome;
+        rLoop;
+    ENDPROC
+
+    PROC rLoop()
+        rHome;
+        TPErase;
+        TPWrite "Start Lesson:";
+        Reset doRB_Job_Complete;
+        sET doRB_Job_Request;
+        WaitDI diStart_Trigger,1;
+        nModel:=GInput(giModel_Nr);
+        IF nModel=3 THEN
+            !! << Drawing >> !!
+            TPWrite "Lesson: Drawing";
+            rP1_Drawing;
+        ELSEIF nModel=1 THEN
+            !! << Palletizing_And_Depalletizing >> !!
+            TPWrite "Lesson: Palletizing_And_Depalletizing";
+            rP2_Palletizing_And_Depaletizing;
+        ELSEIF nModel=2 THEN
+            !! < Color_Classification >> !!
+            TPWrite "Lesson: Pick And Place With Vision Color Classcification";
+            rP3_Color_Classification;
+        ELSEIF nModel=4 THEN
+            !! < Stack_Tower >> !!
+            TPWrite "Lesson:: Stack_Tower";
+            rP4_Stack_Tower;
+        ENDIF
+    ENDPROC
+
+    PROC rP1_Drawing()
+        nCurrent_Process:=1;
+        SetGO goModel_Nrr,3;
+        WaitDO doRB_Job_Complete,0;
+        WaitDI diJob_Valid,1;
+        reSET doRB_Job_Request;
+        WaitDO doRB_Job_Request,0;
+        nCurrent_Position:=100;
+        Reset doRB_InHome_Pos;
+        MoveJ pP1_Approach,vWait,z10,tPen\WObj:=wobj_penVBOT;
+        MoveJ pP1_Wait,vWait,z10,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=101;
+        text_R;
+        text_R2;
+        text_M;
+        text_I;
+        text_T;
+        MoveJ pP1_Wait,vWait,z10,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=101;
+        TPErase;
+        TPWrite "Drawing done";
+        Set doRB_Job_Complete;
+        WaitDI di_CycleComplete,1;
+        Reset doRB_Job_Complete;
+        rLoop;
+
+    ENDPROC
+
+    PROC rP2_Palletizing_And_Depaletizing()
+        nCurrent_Process:=1;
+        SetGO goModel_Nrr,1;
+        WaitDO doRB_Job_Complete,0;
+        WaitDI diJob_Valid,1;
+        reSET doRB_Job_Request;
+        WaitDO doRB_Job_Request,0;
+        table_index:=1;
+        !nCurrent_Position:=201;
+        Reset doRB_InHome_Pos;
+        MoveJ pP2_Wait,vWait,z10,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=200;
+        palletizing:
+        IF diRB_P1_Palletizing=1 THEN
+            IF Palletizing_done=TRUE THEN
+                SetGo Go_Error,9;
+                TPErase;
+                TPWrite "Palletizing done please change depalletizing";
+                Set doRB_Job_Complete;
+                WaitDI di_CycleComplete,1;
+                Reset doRB_Job_Complete;
+                rLoop;
+            ELSE
+                MoveJ pP2_Wait_slide,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                slideToPallet;
+                MoveJ pP2_Wait,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=200;
+                TPWrite "Palletizing finish";
+                Set doRB_Job_Complete;
+                WaitDI di_CycleComplete,1;
+                Reset doRB_Job_Complete;
+                rLoop;
+            ENDIF
+        ELSEIF diRB_P1_DePallitizing=1 THEN
+            MoveJ pP2_Wait,vWait,z10,tVacuum\WObj:=wobj0;
+            IF Depalletizing_done=TRUE THEN
+                SetGo Go_Error,10;
+                TPErase;
+                TPWrite "Palletizing done please change depalletizing";
+                Set doRB_Job_Complete;
+                WaitDI di_CycleComplete,1;
+                Reset doRB_Job_Complete;
+                rLoop;
+            ELSE
+                MoveJ pP2_Wait,vWait,z10,tVacuum\WObj:=wobj0;
+                palletToConveyor;
+                if Depalletizing_done_step1 THEN
+                    MoveJ pP2_Wait,vWait,z10,tVacuum\WObj:=wobj0;
+                    MoveJ pP2_Wait_cnvA,vWork,z10,tVacuum\WObj:=wobj0;
+                    PALLET:
+                    FOR count FROM count_conveyorToSlide+1 TO 12 DO
+                        conveyorToSlide;
+                    ENDFOR
+                    IF count_conveyorToSlide=12 THEN
+                        count_conveyorToSlide:=0;
+                        Depalletizing_done:=TRUE;
+                    ELSE
+                        count_conveyorToSlide:=count_conveyorToSlide;
+                        GOTO PALLET;
+                    ENDIF
+                    TPWrite "Depalletizing finish";
+                    MoveJ pP2_Wait,vWait,z10,tVacuum\WObj:=wobj0;
+                    IF Depalletizing_done=TRUE THEN
+                        Set doRB_Job_Complete;
+                        WaitDI di_CycleComplete,1;
+                        Reset doRB_Job_Complete;
+                        rLoop;
+                    ENDIF
+                ELSE
+                    TPWrite "Depalletizing unfinish. please run lesson palletizing";
+                    WaitDI diRB_P1_Palletizing,1;
+                    GOTO palletizing;
+                ENDIF
+            ENDIF
+        ENDIF
+
+    ENDPROC
+
+    PROC rP3_Color_Classification()
+        !rPtoPCourse("P2");
+        nCurrent_Process:=2;
+        SetGO goModel_Nrr,2;
+        WaitDO doRB_Job_Complete,0;
+        WaitDI diJob_Valid,1;
+        reSET doRB_Job_Request;
+        WaitDO doRB_Job_Request,0;
+        table_index:=1;
+        nCurrent_Position:=301;
+        Reset doRB_InHome_Pos;
+        MoveJ pP3_Approach,v200,z20,tGripper;
+        FOR i FROM 1 TO 24 DO
+            TPWrite "Start block number"+NumToStr(table_index,0);
+            PICK_DONE:=FALSE;
+            place_done:=FALSE;
+            !table_index:=i;
+            PickColorA2B("PICK");
+            WaitUntil PICK_DONE;
+            IF table_index<12 THEN
+                MoveJ OFFs(Detect_color1,0,0,60),v200,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=310;
+                MoveL OFFs(Detect_color1,0,0,0),v20,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=311;
+                rTool("GRIPPER_OPEN");
+                rTool("GRIPPER_OPEN_CHECK");
+                WaitTime 0.75;
+                MoveJ OFFs(Detect_color1,0,0,60),v200,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=310;
+            ELSEIF table_index=22 THEN
+                MoveJ OFFs(Detect_color3,0,0,60),v200,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=310;
+                MoveL OFFs(Detect_color3,0,0,0),v20,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=311;
+                rTool("GRIPPER_OPEN");
+                rTool("GRIPPER_OPEN_CHECK");
+                WaitTime 0.75;
+                MoveJ OFFs(Detect_color3,0,0,60),v200,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=310;
+            ELSE
+                MoveJ OFFs(Detect_color2,0,0,60),v200,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=310;
+                MoveL OFFs(Detect_color2,0,0,0),v20,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=311;
+                rTool("GRIPPER_OPEN");
+                rTool("GRIPPER_OPEN_CHECK");
+                WaitTime 0.75;
+                MoveJ OFFs(Detect_color2,0,0,60),v200,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=310;
+            ENDIF
+            set doRB_Job_Finish1;
+            WaitDI diRB_Job_Start,1;
+            num_color:=GInput(giRB_Color);
+            reset doRB_Job_Finish1;
+            MoveL OFFs(Detect_color,0,0,0),v50,fine,tGripper\WObj:=wobj0;
+            nCurrent_Position:=311;
+            rTool("GRIPPER_CLOSE");
+            rTool("GRIPPER_CLOSE_CHECK");
+            WaitTime 0.75;
+            MoveL OFFs(Detect_color,0,0,60),v200,fine,tGripper\WObj:=wobj0;
+            nCurrent_Position:=310;
+            PlaceRMIT num_color,"PLACE";
+            WaitUntil place_done;
+            set doRB_Job_Finish2;
+            waitDI diRB_Job_Start2,1;
+            reset doRB_Job_Finish2;
+
+        ENDFOR
+        PnP_with_color_complete:=TRUE;
+        WaitUntil PnP_with_color_complete;
+        table_index:=1;
+        table_index1:=1;
+        n_R_pos:=1;
+        n_M_pos:=1;
+        n_I_pos:=1;
+        n_T_pos:=1;
+        MoveJ pP3_Wait_place,v200,z20,tGripper;
+        nCurrent_Position:=302;
+        WaitTime 10;
+        num_color:=4;
+        FOR i FROM 1 TO 24 DO
+            PICK_DONE:=FALSE;
+            place_done:=FALSE;
+            PlaceRMIT num_color,"PICK";
+            WaitUntil place_done;
+            PickColorA2B("PLACE");
+            WaitUntil PICK_DONE;
+        ENDFOR
+        MoveJ pP3_Wait,v200,z20,tGripper;
+        nCurrent_Position:=301;
+        MoveJ pP3_Approach,v200,z20,tGripper;
+        nCurrent_Position:=301;
+        TPErase;
+        TPWrite "Color Classification Pick and Place done";
+        Set doRB_Job_Complete;
+        WaitDI di_CycleComplete,1;
+        Reset doRB_Job_Complete;
+        rLoop;
+        !ENDIF
+
+    ENDPROC
+
+    PROC rP4_Stack_Tower()
+        !rPtoPCourse("P4");
+        nCurrent_Process:=4;
+        SetGO goModel_Nrr,4;
+        WaitDO doRB_Job_Complete,0;
+        WaitDI diJob_Valid,1;
+        reSET doRB_Job_Request;
+        WaitDO doRB_Job_Request,0;
+        IF p4_pos_tower_left=1 THEN
+            nCurrent_Position:=401;
+            Reset doRB_InHome_Pos;
+            MoveJ pP4_Wait,vWait,z10,tVacuum\WObj:=wobj0;
+            tower_left;
+            MoveJ pP4_Wait,vWait,z10,tVacuum\WObj:=wobj0;
+            nCurrent_Position:=401;
+            SET doRB_Job_Complete;
+            WaitDO doRB_Job_Complete,1;
+            WaitDI di_CycleComplete,1;
+            TPErase;
+            TPWrite "Stack tower done";
+            rLoop;
+        ELSEIF p4_pos_tower_right=1 THEN
+            MoveJ Offs(pP4_Wait,0,250,0),vWait,z10,tVacuum\WObj:=wobj0;
+            nCurrent_Position:=401;
+            Reset doRB_InHome_Pos;
+            tower_right;
+            MoveJ pP4_Wait,vWait,z10,tVacuum;
+            nCurrent_Position:=401;
+            SET doRB_Job_Complete;
+            WaitDO doRB_Job_Complete,1;
+            WaitDI di_CycleComplete,1;
+            TPWrite "Stack tower done";
+            rLoop;
+        ELSEIF p4_pos_tower_center=1 THEN
+            MoveJ Offs(pP4_Wait,0,125,0),vWait,z10,tVacuum\WObj:=wobj0;
+            nCurrent_Position:=401;
+            Reset doRB_InHome_Pos;
+            tower_center;
+            MoveJ Offs(pP4_Wait,0,125,0),vWait,z10,tVacuum\WObj:=wobj0;
+            nCurrent_Position:=401;
+            SET doRB_Job_Complete;
+            WaitDO doRB_Job_Complete,1;
+            WaitDI di_CycleComplete,1;
+            TPWrite "Stack tower done";
+            rLoop;
+        ENDIF
+    ENDPROC
+
+    PROC MoveToTarget(robtarget p)
+        MoveL p,vdropp4,fine,tVacuum;
+    ENDPROC
+
+    PROC PickColorA2B(string mode)
+        VAR num index1;
+        VAR num index2;
+        VAR num i;
+        VAR num j;
+        IF table_index<=12 THEN
+            index2:=table_index MOD 4;
+            ! lay phan du
+            index1:=table_index DIV 4;
+            ! lay phan nguyen
+
+            IF index2=0 THEN
+                i:=3;
+                j:=index1-1;
+            ELSE
+                i:=index2-1;
+                j:=index1;
+            ENDIF
+        ELSEIF table_index>12 THEN
+            index2:=table_index1 MOD 4;
+            ! lay phan du
+            index1:=table_index1 DIV 4;
+            ! lay phan nguyen
+
+            IF index2=0 THEN
+                i:=3;
+                j:=index1-1;
+            ELSE
+                i:=index2-1;
+                j:=index1;
+            ENDIF
+            table_index1:=table_index1+1;
+        ENDIF
+        ErrWrite\I,"index"," ",\RL2:=NumToStr(index1,0),\RL3:=NumToStr(index2,0);
+        ErrWrite\I,"index"," ",\RL2:=NumToStr(i,0),\RL3:=NumToStr(j,0);
+        IF mode="PICK" THEN
+            MoveToTargett i,j,"PICK";
+        ELSEIF mode="PLACE" THEN
+            MoveToTargett i,j,"PLACE";
+        ENDIF
+        table_index:=table_index+1;
+
+    ENDPROC
+
+    PROC testing()
+        TPReadNum reg1,"How many units should be produced?";
+
+        table_index:=reg1;
+        FOR i FROM reg1 TO 24 DO
+            PickColorA2B("PICK");
+
+        ENDFOR
+        n_M_pos:=6;
+        n_I_pos:=0;
+        n_T_pos:=0;
+
+    ENDPROC
+
+    PROC MoveToTargett(num i,num j,string mode)
+        VAR num offest_x:=60;
+        VAR num offest_y:=45;
+        IF table_index<=12 THEN
+            MoveL Offs(targetPos,i*offest_x,j*offest_y,200),vWait,z100,tGripper\WObj:=wobj0;
+            nCurrent_Position:=330;
+            MoveL Offs(targetPos,i*offest_x,j*offest_y,20),vWork,z100,tGripper\WObj:=wobj0;
+            nCurrent_Position:=331;
+            MoveL Offs(targetPos,i*offest_x,j*offest_y,0),v20,FINE,tGripper\WObj:=wobj0;
+            nCurrent_Position:=331;
+            IF mode="PICK" THEN
+                rTool("GRIPPER_CLOSE");
+                rTool("GRIPPER_CLOSE_CHECK");
+                WaitTime 0.75;
+            ELSEIF mode="PLACE" THEN
+                rTool("GRIPPER_OPEN");
+                rTool("GRIPPER_OPEN_CHECK");
+                WaitTime 0.75;
+            ENDIF
+            MoveL Offs(targetPos,i*offest_x,j*offest_y,200),vWait,z10,tGripper\WObj:=wobj0;
+            nCurrent_Position:=330;
+            PICK_DONE:=TRUE;
+        ELSEIF table_index>12 THEN
+            IF table_index=23 AND mode="PLACE" THEN
+                MoveL Offs(targetPos2,0,0,200),vWait,z100,tGripper\WObj:=wobj0;
+                nCurrent_Position:=330;
+                MoveL Offs(targetPos2,0,0,20),vWork,z100,tGripper\WObj:=wobj0;
+                nCurrent_Position:=331;
+                MoveL Offs(targetPos2,0,0,0),v20,FINE,tGripper\WObj:=wobj0;
+                nCurrent_Position:=331;
+                IF mode="PICK" THEN
+                    rTool("GRIPPER_CLOSE");
+                    rTool("GRIPPER_CLOSE_CHECK");
+                    WaitTime 0.75;
+                ELSEIF mode="PLACE" THEN
+                    rTool("GRIPPER_OPEN");
+                    rTool("GRIPPER_OPEN_CHECK");
+                    WaitTime 0.75;
+                ENDIF
+                MoveL Offs(targetPos2,0,0,200),vWait,z10,tGripper\WObj:=wobj0;
+                nCurrent_Position:=330;
+                PICK_DONE:=TRUE;
+            ELSE
+                MoveL Offs(targetPos1,i*offest_x,j*offest_y,200),vWait,z100,tGripper\WObj:=wobj0;
+                nCurrent_Position:=330;
+                MoveL Offs(targetPos1,i*offest_x,j*offest_y,20),vWork,z100,tGripper\WObj:=wobj0;
+                nCurrent_Position:=331;
+                MoveL Offs(targetPos1,i*offest_x,j*offest_y,0),v20,FINE,tGripper\WObj:=wobj0;
+                nCurrent_Position:=331;
+                IF mode="PICK" THEN
+                    rTool("GRIPPER_CLOSE");
+                    rTool("GRIPPER_CLOSE_CHECK");
+                    WaitTime 0.75;
+                ELSEIF mode="PLACE" THEN
+                    rTool("GRIPPER_OPEN");
+                    rTool("GRIPPER_OPEN_CHECK");
+                    WaitTime 0.75;
+                ENDIF
+                MoveL Offs(targetPos1,i*offest_x,j*offest_y,200),vWait,z10,tGripper\WObj:=wobj0;
+                nCurrent_Position:=330;
+                PICK_DONE:=TRUE;
+            ENDIF
+        ENDIF
+    ENDPROC
+
+    PROC PlaceRMIT(num n,string mode)
+        ! R = 4, Yello - M = 3, Green = 2, Blue = 1
+
+        TEST n
+        CASE 0:
+            TPWrite "Error: color not received";
+            SetGo Go_Error,7;
+            Stop\AllMoveTasks;
+        CASE 4:
+            IF n_R_pos>7 THEN
+                TPWrite "ERROR: THE LETTER R POSITION IS FULL";
+                SetGO Go_Error,3;
+                Stop\AllMoveTasks;
+            ELSE
+                TPWrite "RED";
+                Movej OFFs(R_position{n_R_pos},0,0,200),vWork,z5,tGripper\WObj:=wobj0;
+                nCurrent_Position:=320;
+                MoveL OFFs(R_position{n_R_pos},0,0,0),vDrop,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=321;
+                IF mode="PLACE" THEN
+                    rTool("GRIPPER_OPEN");
+                    rTool("GRIPPER_OPEN_CHECK");
+                ELSEIF mode="PICK" THEN
+                    rTool("GRIPPER_CLOSE");
+                    rTool("GRIPPER_CLOSE_CHECK");
+                    IF n_R_pos=7 THEN
+                        num_color:=3;
+                    ENDIF
+                ENDIF
+            ENDIF
+            WaitTime 0.75;
+            MoveL OFFs(R_position{n_R_pos},0,0,200),vWork,z5,tGripper\WObj:=wobj0;
+            nCurrent_Position:=320;
+            n_R_pos:=n_R_pos+1;
+        CASE 3:
+            IF n_M_pos>9 THEN
+                TPWrite "ERROR: THE LETTER M POSITION IS FULL";
+                SetGO Go_Error,4;
+                Stop\AllMoveTasks;
+            ELSE
+                TPWrite "YELLOW";
+                Movej OFFs(M_position{n_M_pos},0,0,200),vWork,z5,tGripper\WObj:=wobj0;
+                nCurrent_Position:=320;
+                MoveL OFFs(M_position{n_M_pos},0,0,0),vDrop,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=321;
+                IF mode="PLACE" THEN
+                    rTool("GRIPPER_OPEN");
+                    rTool("GRIPPER_OPEN_CHECK");
+                ELSEIF mode="PICK" THEN
+                    rTool("GRIPPER_CLOSE");
+                    rTool("GRIPPER_CLOSE_CHECK");
+                    IF n_M_pos=9 THEN
+                        num_color:=2;
+                    ENDIF
+                ENDIF
+            ENDIF
+            MoveL OFFs(M_position{n_M_pos},0,0,200),vWork,z5,tGripper\WObj:=wobj0;
+            nCurrent_Position:=320;
+            n_M_pos:=n_M_pos+1;
+        CASE 1:
+            IF n_I_pos>3 THEN
+                TPWrite "ERROR: THE LETTER I POSITION IS FULL";
+                SetGO Go_Error,5;
+                Stop\AllMoveTasks;
+            ELSE
+                TPWrite "GREEN";
+                Movej OFFs(I_position{n_I_pos},0,0,200),vWork,z5,tGripper\WObj:=wobj0;
+                nCurrent_Position:=320;
+                MoveL OFFs(I_position{n_I_pos},0,0,0),vDrop,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=321;
+                IF mode="PLACE" THEN
+                    rTool("GRIPPER_OPEN");
+                    rTool("GRIPPER_OPEN_CHECK");
+                ELSEIF mode="PICK" THEN
+                    rTool("GRIPPER_CLOSE");
+                    rTool("GRIPPER_CLOSE_CHECK");
+                ENDIF
+            ENDIF
+            WaitTime 0.75;
+            MoveL OFFs(I_position{n_I_pos},0,0,200),vWork,z5,tGripper\WObj:=wobj0;
+            nCurrent_Position:=320;
+            n_I_pos:=n_I_pos+1;
+        CASE 2:
+            IF n_T_pos>5 THEN
+                TPWrite "ERROR: THE LETTER T POSITION IS FULL";
+                SetGO Go_Error,6;
+                Stop\AllMoveTasks;
+            ELSE
+                TPWrite "BLUE";
+                Movej OFFs(T_position{n_T_pos},0,0,200),vWork,z5,tGripper\WObj:=wobj0;
+                nCurrent_Position:=320;
+                MoveL OFFs(T_position{n_T_pos},0,0,0),vDrop,fine,tGripper\WObj:=wobj0;
+                nCurrent_Position:=321;
+                IF mode="PLACE" THEN
+                    rTool("GRIPPER_OPEN");
+                    rTool("GRIPPER_OPEN_CHECK");
+                ELSEIF mode="PICK" THEN
+                    rTool("GRIPPER_CLOSE");
+                    rTool("GRIPPER_CLOSE_CHECK");
+                    IF n_T_pos=5 THEN
+                        num_color:=1;
+                    ENDIF
+                ENDIF
+            ENDIF
+            WaitTime 0.75;
+            MoveL OFFs(T_position{n_T_pos},0,0,200),vWork,z5,tGripper\WObj:=wobj0;
+            nCurrent_Position:=320;
+            n_T_pos:=n_T_pos+1;
+        ENDTEST
+        place_done:=TRUE;
+
+    ENDPROC
+
+    PROC tower_left()
+        Rdown1_1_1:
+        MoveJ Offs(c5,0,0,40),vWait,fine,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=411;
+        MoveToTarget(down1_1);
+        nCurrent_Position:=410;
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_1_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b1->b3
+        Rdown1_2_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_2);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_2_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a3
+        Rdown2_5_1:
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_5_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c1->c2
+        Rdown1_3_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_3_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a1
+        Rdown3_4_1:
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_4_1;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b3->b2
+        Rdown3_5_1:
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_5_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a2
+        Rdown1_3_2:
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_3_2;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !d1->d3
+        Rdown1_4_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a3
+        Rdown2_3_1:
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_3_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b2->b1
+        Rdown2_4_2:
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_4_2;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a1
+        Rdown3_4_2:
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_4_2;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c2->c3
+        Rdown2_5_2:
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_5_2;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a2
+        Rdown1_3_3:
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_3_3;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b1->b3
+        Rdown1_4_3:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_3;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a3
+        Rdown2_5_3:
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_5_3;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_2);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !e1->e2
+        Rdown1_5_9:
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_9;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a1
+        Rdown3_2_3:
+        MoveToTarget(up3);
+        MoveToTarget(down3_2);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_2_3;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b3->b2
+        Rdown3_3_3:
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_3_3;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a2
+        Rdown1_5_3:
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_3;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c3->c1
+        Rdown3_4_3:
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_4_3;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a3
+        Rdown2_3_3:
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_3_3;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b2->b1
+        Rdown2_4_4:
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_4_4;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a1
+        Rdown3_4_5:
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_4_5;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !d3->d2
+        Rdown3_5_5:
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_5_5;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a2
+        Rdown1_3_5:
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_3_5;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b1->b3
+        Rdown1_4_5:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_5;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a3
+        down2_3_6:
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO down2_3_6;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c1->c2
+        Rdown1_5_5:
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_5;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a1
+        Rdown3_4_7:
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_4_7;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b3->b2
+        Rdown3_5_8:
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_5_8;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_2);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a2
+        Rdown1_5_6:
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_6;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_1);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+    ENDPROC
+
+    PROC tower_center()
+
+        !a2->a3
+        Rdown2_1_1:
+        MoveJ Offs(c6,0,0,40),vWait,fine,tVacuum;
+        MoveToTarget(down2_1);
+        nCurrent_Position:=411;
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_1_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b2->b1
+        Rdown2_2_1:
+        MoveToTarget(up2);
+        MoveToTarget(down2_2);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_2_1;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a1
+        Rdown3_5_1:
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_5_1;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c2->c3
+        Rdown2_3_1:
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_3_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a2
+        Rdown1_4_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b1->b3
+        Rdown1_5_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a3
+        Rdown2_3_2:
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_3_2;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !d2->d1
+        Rdown2_4_1:
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_4_1;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a1
+        Rdown3_3_1:
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_3_1;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b3->b2
+        Rdown3_4_1:
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_4_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a2
+        Rdown1_4_2:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_2;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c3->c1
+        Rdown3_5_2:
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_5_2;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a3
+        Rdown2_3_3:
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_3_3;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b2->b1
+        Rdown2_4_2:
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_4_2;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a1
+        Rdown3_5_3:
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_5_3;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_2);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !e2->e3
+        Rdown2_5_1:
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_5_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a2
+        Rdown1_2_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_2);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_2_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b1->b3
+        Rdown1_3_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_3_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a3
+        Rdown2_5_2:
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_5_2;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c1->c2
+        Rdown1_4_3:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_3;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a1
+        Rdown3_3_2:
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_3_2;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b3->b2
+        Rdown3_4_2:
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_4_2;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a2
+        Rdown1_4_4:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_4;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !d1->d3
+        Rdown1_5_2:
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_2;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a3
+        Rdown2_3_4:
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_3_4;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b2->b1
+        Rdown2_4_3:
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_4_3;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a1
+        Rdown3_3_3:
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_3_3;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c2->c3
+        Rdown2_5_3:
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_5_3;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a2
+        Rdown1_4_5:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_5;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b1->b3
+        Rdown1_5_3:
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_3;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_2);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a3
+        Rdown2_5_4:
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_5_4;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_1);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+    ENDPROC
+
+    PROC tower_right()
+        !a3->a2
+        Rdown3_1_1:
+        MoveJ Offs(c7,0,0,40),vWait,fine,tVacuum;
+        MoveToTarget(down3_1);
+        nCurrent_Position:=411;
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_1_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b3->b1
+        Rdown3_2_1:
+        MoveToTarget(up3);
+        MoveToTarget(down3_2);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_2_1;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a1
+        Rdown2_5_1:
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_5_1;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c3->c2
+        Rdown3_3_1:
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_3_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a3
+        Rdown1_4_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b1->b2
+        Rdown1_5_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a2
+        Rdown3_3_2:
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_3_2;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !d3->d1
+        Rdown3_4_1:
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_4_1;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a1
+        Rdown2_3_1:
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_3_1;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b2->b3
+        Rdown2_4_1:
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_4_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a3
+        Rdown1_4_2:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_2;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c2->c1
+        Rdown2_5_2:
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_5_2;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a2
+        Rdown3_3_3:
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_3_3;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b3->b1
+        Rdown3_4_2:
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_4_2;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a1
+        Rdown2_5_3:
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_5_3;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_2);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !e3->e2
+        Rdown3_5_1:
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_5_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a3
+        Rdown1_2_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_2);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_2_1;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b1->b2
+        Rdown1_3_1:
+        MoveToTarget(up1);
+        MoveToTarget(down1_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_3_1;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a2
+        Rdown3_5_2:
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_5_2;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c1->c3
+        Rdown1_4_3:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_3;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a1
+        Rdown2_3_2:
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_3_2;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b2->b3
+        Rdown2_4_2:
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_4_2;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a3
+        Rdown1_4_4:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_4;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !d1->d2
+        Rdown1_5_2:
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_2;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a2
+        Rdown3_3_4:
+        MoveToTarget(up3);
+        MoveToTarget(down3_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_2;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b3->b1
+        Rdown3_4_3:
+        MoveToTarget(up3);
+        MoveToTarget(down3_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_4_3;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a2->a1
+        Rdown2_3_3:
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up2);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown2_3_3;
+        ENDIF
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up1);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !c3->c2
+        Rdown3_5_3:
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_5_3;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_3);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a1->a3
+        Rdown1_4_5:
+        MoveToTarget(up1);
+        MoveToTarget(down1_4);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_4_5;
+        ENDIF
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up3);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !b1->b2
+        Rdown1_5_3:
+        MoveToTarget(up1);
+        MoveToTarget(down1_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up1);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown1_5_3;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_2);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        !a3->a2
+        Rdown3_5_4:
+        MoveToTarget(up3);
+        MoveToTarget(down3_5);
+        rTool("VACUUM_ON");
+        WaitTime 0.75;
+
+        MoveToTarget(up3);
+        IF oSS_VAC=0 THEN
+            GOTO Rdown3_5_4;
+        ENDIF
+        MoveToTarget(up2);
+        MoveToTarget(down2_1);
+        rTool("VACUUM_OFF");
+        WaitTime 0.75;
+        MoveToTarget(up2);
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+    ENDPROC
+
+    PROC conveyorToSlide()
+        Reset doRB_Job_Finish1;
+        MoveJ pP2_Wait_cnvA,vWait,z10,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=201;
+        rpickConveyor:
+        MoveJ Offs(pickConveyor,0,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=240;
+        MoveL Offs(pickConveyor,0,0,0),vWait,fine,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=241;
+        rTool("VACUUM_ON");
+        WaitTime 1;
+        MoveL Offs(pickConveyor,0,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=240;
+        IF oSS_VAC=0 THEN
+            GOTO rpickConveyor;
+        ENDIF
+        MoveJ pP2_Wait_cnvA,vWait,z10,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=201;
+        MoveJ pP2_Wait_slide_high,vWait,z10,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=201;
+        MoveJ Dropslideoffs,vWork,z10,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=250;
+        MoveL dropSlide,vWork,fine,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=251;
+        Set doRB_Job_Finish1;
+        rTool("VACUUM_OFF");
+        WaitTime 1;
+        IF oSS_VAC=1 THEN
+            SetGO Go_Error,8;
+            TPErase;
+            TPWrite "Tool Vacuum OFF Error";
+            Stop\AllMoveTasks;
+        ENDIF
+        count_conveyorToSlide:=count_conveyorToSlide+1;
+        TPWrite "Picked_conveyorToSlide:"\num:=count_conveyorToSlide;
+        MoveL Dropslideoffs,vWork,z10,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=250;
+        MoveJ pP2_Wait_slide_high,vWait,z10,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=201;
+    ENDPROC
+
+    PROC slideToPallet()
+        IF count_sileToPallet=0 THEN
+            palletizing_done:=FALSE;
+            count_sileToPallet:=0;
+        ENDIF
+        MoveJ pP2_Wait_slide,vWait,fine,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=201;
+        IF count_sileToPallet<3 THEN
+            MoveJ pP2_Wait_slide,vWait,fine,tVacuum\WObj:=wobj0;
+            nCurrent_Position:=201;
+            FOR i FROM count_sileToPallet TO 2 DO
+                MoveJ pP2_Wait_slide,vWait,z100,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                rpickSlide:
+                MoveL RelTool(pickSlide,0,0,-value_offset),vWait,z100,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=210;
+                MoveL pickSlide,vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=211;
+                rTool("VACUUM_ON");
+                WaitTime 1;
+                MoveL RelTool(pickSlide,0,0,-value_offset),v20,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=210;
+                IF oSS_VAC=0 THEN
+                    GOTO rpickSlide;
+                ENDIF
+                MoveJ pP2_Wait_slide,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                MoveJ pP2_Wait_pallet,vWait,z0,tVacuum;
+                nCurrent_Position:=201;
+                MoveL Offs(putPallet,(-60.5*i)-10,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveL Offs(putPallet,(-60.5*i)-10,0,15),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                MoveL Offs(putPallet,-60.5*i,0,15),v100,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                MoveL Offs(putPallet,-60.5*i,0,0),vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                rTool("VACUUM_OFF");
+                WaitTime 1;
+                IF oSS_VAC=1 THEN
+                    SetGO Go_Error,8;
+                    TPErase;
+                    TPWrite "Tool Vacuum OFF Error";
+                    Stop\AllMoveTasks;
+                ENDIF
+                count_sileToPallet:=count_sileToPallet+1;
+                TPWrite "Pick_slideToPallet:"\num:=count_sileToPallet;
+                MoveL Offs(putPallet,-60.5*i,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveJ pP2_Wait_pallet,vWait,z10,tVacuum;
+                nCurrent_Position:=201;
+            ENDFOR
+        ENDIF
+
+        IF count_sileToPallet>=3 AND count_sileToPallet<6 THEN
+            MoveJ pP2_Wait_slide,vWait,fine,tVacuum\WObj:=wobj0;
+            nCurrent_Position:=201;
+            FOR j FROM count_sileToPallet-3 TO 2 DO
+                MoveJ pP2_Wait_slide,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                rpickSlide1:
+                MoveL RelTool(pickSlide,0,0,-value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=210;
+                MoveL pickSlide,vWait,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=211;
+                rTool("VACUUM_ON");
+                WaitTime 1;
+                MoveL RelTool(pickSlide,0,0,-value_offset),v20,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=210;
+                IF oSS_VAC=0 THEN
+                    GOTO rpickSlide1;
+                ENDIF
+                MoveJ pP2_Wait_slide,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                MoveJ pP2_Wait_pallet,vWait,z10,tVacuum;
+                nCurrent_Position:=201;
+                TPWrite "J value"+NumToStr(j,0);
+                MoveL RelTool(pP2_Wait_pallet,0,0,0\Rx:=0\Ry:=0\Rz:=-90),vWait,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                putPallet_2:=RelTool(putPallet,-54.87,64.073,-20\Rx:=0\Ry:=0\Rz:=-90);
+                MoveL Offs(putPallet_2,0,(60.5*j)+10,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveL Offs(putPallet_2,0,(60.5*j)+10,15),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                MoveL Offs(putPallet_2,0,(60.5*j),15),v100,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                MoveL Offs(putPallet_2,0,60.5*j,0),vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                rTool("VACUUM_OFF");
+                WaitTime 1;
+                IF oSS_VAC=1 THEN
+                    SetGO Go_Error,8;
+                    TPErase;
+                    TPWrite "Tool Vacuum OFF Error";
+                    Stop\AllMoveTasks;
+                ENDIF
+                count_sileToPallet:=count_sileToPallet+1;
+                TPWrite "Pick_slideToPallet:"\num:=count_sileToPallet;
+                MoveL Offs(putPallet_2,0,60.5*j,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveJ pP2_Wait_pallet,vWait,z0,tVacuum;
+                nCurrent_Position:=201;
+            ENDFOR
+        ENDIF
+        IF count_sileToPallet>=6 AND count_sileToPallet<9 THEN
+            MoveJ pP2_Wait_slide,vWait,fine,tVacuum\WObj:=wobj0;
+            nCurrent_Position:=201;
+            FOR e FROM count_sileToPallet-6 TO 2 DO
+                MoveJ pP2_Wait_slide,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                rpickSlide2:
+                MoveL RelTool(pickSlide,0,0,-value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=210;
+                MoveL pickSlide,vWait,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=211;
+                rTool("VACUUM_ON");
+                WaitTime 1;
+                MoveL RelTool(pickSlide,0,0,-value_offset),v20,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=210;
+                IF oSS_VAC=0 THEN
+                    GOTO rpickSlide2;
+                ENDIF
+                MoveJ pP2_Wait_slide,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=210;
+                MoveJ pP2_Wait_pallet,vWait,z10,tVacuum;
+                nCurrent_Position:=210;
+                MoveL Offs(putPallet,(-60.5*e)-10,0,value_offset),vWork,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveL Offs(putPallet,(-60.5*e)-10,0,55),vWork,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                MoveL Offs(putPallet,-60.5*e,0,55),v100,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                MoveL Offs(putPallet,-60.5*e,0,40),vWait,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                rTool("VACUUM_OFF");
+                WaitTime 1;
+                IF oSS_VAC=1 THEN
+                    SetGO Go_Error,8;
+                    TPErase;
+                    TPWrite "Tool Vacuum OFF Error";
+                    Stop\AllMoveTasks;
+                ENDIF
+                count_sileToPallet:=count_sileToPallet+1;
+                TPWrite "Pick_slideToPallet:"\num:=count_sileToPallet;
+                MoveL Offs(putPallet,-60.5*e,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveJ pP2_Wait_pallet,vWait,z0,tVacuum;
+                nCurrent_Position:=201;
+            ENDFOR
+        ENDIF
+        IF count_sileToPallet>=9 AND count_sileToPallet<12 THEN
+            MoveJ pP2_Wait_slide,vWait,z10,tVacuum\WObj:=wobj0;
+            nCurrent_Position:=201;
+            FOR f FROM count_sileToPallet-9 TO 2 DO
+                MoveJ pP2_Wait_slide,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                rpickSlide3:
+                MoveL RelTool(pickSlide,0,0,-value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=210;
+                MoveL pickSlide,vWait,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=211;
+                rTool("VACUUM_ON");
+                WaitTime 1;
+                MoveL RelTool(pickSlide,0,0,-value_offset),v20,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=210;
+                IF oSS_VAC=0 THEN
+                    GOTO rpickSlide3;
+                ENDIF
+                MoveJ pP2_Wait_slide,vWait,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                MoveJ pP2_Wait_pallet,vWait,z0,tVacuum;
+                nCurrent_Position:=201;
+                MoveL RelTool(pP2_Wait_pallet,0,0,0\Rx:=0\Ry:=0\Rz:=-90),vWait,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=210;
+                MoveL Offs(putPallet_2,0,(60.5*f)+10,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveL Offs(putPallet_2,0,(60.5*f)+10,55),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveL Offs(putPallet_2,0,60.5*f,55),v100,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveL Offs(putPallet_2,0,60.5*f,40),vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                rTool("VACUUM_OFF");
+                WaitTime 1;
+                IF oSS_VAC=1 THEN
+                    SetGO Go_Error,8;
+                    TPErase;
+                    TPWrite "Tool Vacuum OFF Error";
+                    Stop\AllMoveTasks;
+                ENDIF
+                count_sileToPallet:=count_sileToPallet+1;
+                TPWrite "Pick_slideToPallet:"\num:=count_sileToPallet;
+                MoveL Offs(putPallet_2,0,60.5*f,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveJ pP2_Wait_pallet,vWait,z10,tVacuum;
+                nCurrent_Position:=201;
+            ENDFOR
+        ENDIF
+        IF count_sileToPallet=12 THEN
+            Palletizing_done:=TRUE;
+            TPWrite "Palletizing Finish";
+        ELSE
+            Palletizing_done:=false;
+        ENDIF
+        MoveJ pP2_Wait_pallet,vWait,z10,tVacuum;
+        nCurrent_Position:=201;
+    ENDPROC
+
+    PROC palletToConveyor()
+        MoveJ pP2_Wait_palletTocnv,vWait,z10,tVacuum\WObj:=wobj0;
+        nCurrent_Position:=201;
+        Depalletizing_done:=FALSE;
+        IF count_palletToConveyor=0 THEN
+            Depalletizing_done:=FALSE;
+            count_palletToConveyor:=0;
+        ENDIF
+        IF count_palletToConveyor<3 THEN
+            FOR i FROM count_palletToConveyor TO 2 DO
+                MoveJ pP2_Wait_palletTocnv,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                rputPallet1:
+                MoveL Offs(putPallet_2,0,i*60.5,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveL Offs(putPallet_2,0,i*60.5,40),vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                rTool("VACUUM_ON");
+                WaitTime 1;
+                IF oSS_VAC=0 THEN
+                    GOTO rputPallet1;
+                ENDIF
+                MoveL Offs(putPallet_2,0,i*60.5,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveJ pP2_Wait_palletTocnv,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                MoveJ pP2_Wait_cnvB,vWait,z5,tVacuum;
+                nCurrent_Position:=201;
+                MoveL Offs(dropConveyor,0,0,value_offset),vWait,z5,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=230;
+                MoveL dropConveyor,vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=231;
+                rTool("VACUUM_OFF");
+                WaitTime 1;
+                IF oSS_VAC=1 THEN
+                    SetGO Go_Error,8;
+                    TPErase;
+                    TPWrite "Tool Vacuum OFF Error";
+                    Stop\AllMoveTasks;
+                ENDIF
+                count_palletToConveyor:=count_palletToConveyor+1;
+                TPWrite "Picked_palletToConveyor:"\num:=count_palletToConveyor;
+                MoveL Offs(dropConveyor,0,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=230;
+                MoveJ pP2_Wait_cnvB,vWait,z10,tVacuum;
+                nCurrent_Position:=201;
+                set doRB_Job_Finish2;
+                reset doRB_Job_Finish2;
+
+            ENDFOR
+        ENDIF
+        IF count_palletToConveyor>=3 AND count_palletToConveyor<6 THEN
+            FOR j FROM count_palletToConveyor-3 TO 2 DO
+                MoveJ pP2_Wait_pallet,vWait,z10,tVacuum;
+                nCurrent_Position:=201;
+                rputPallet2:
+                MoveL Offs(putPallet,-60.5*j,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveL Offs(putPallet,-60.5*j,0,40),vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                rTool("VACUUM_ON");
+                WaitTime 1;
+                IF oSS_VAC=0 THEN
+                    GOTO rputPallet2;
+                ENDIF
+                MoveL Offs(putPallet,-60.5*j,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveJ pP2_Wait_pallet,vWait,z10,tVacuum;
+                nCurrent_Position:=201;
+                MoveJ pP2_Wait_palletTocnv,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                MoveJ pP2_Wait_cnvB,vWait,z10,tVacuum;
+                nCurrent_Position:=201;
+                MoveL Offs(dropConveyor,0,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=230;
+                MoveL dropConveyor,vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=231;
+                rTool("VACUUM_OFF");
+                WaitTime 1;
+                IF oSS_VAC=1 THEN
+                    SetGO Go_Error,8;
+                    TPErase;
+                    TPWrite "Tool Vacuum OFF Error";
+                    Stop\AllMoveTasks;
+                ENDIF
+                count_palletToConveyor:=count_palletToConveyor+1;
+                TPWrite "Picked_palletToConveyor:"\num:=count_palletToConveyor;
+                MoveL Offs(dropConveyor,0,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=230;
+                MoveJ pP2_Wait_cnvB,vWait,z10,tVacuum;
+                nCurrent_Position:=201;
+                set doRB_Job_Finish2;
+                reset doRB_Job_Finish2;
+            ENDFOR
+        ENDIF
+        IF count_palletToConveyor>=6 AND count_palletToConveyor<9 THEN
+            FOR e FROM count_palletToConveyor-6 TO 2 DO
+                MoveJ pP2_Wait_palletTocnv,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                rputPallet3:
+                MoveL Offs(putPallet_2,0,e*60.5,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveL Offs(putPallet_2,0,e*60.5,0),vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                rTool("VACUUM_ON");
+                WaitTime 1;
+                IF oSS_VAC=0 THEN
+                    GOTO rputPallet3;
+                ENDIF
+                MoveL Offs(putPallet_2,0,e*60.5,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveJ pP2_Wait_palletTocnv,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                MoveJ pP2_Wait_cnvB,vWait,z10,tVacuum;
+                nCurrent_Position:=201;
+                MoveL Offs(dropConveyor,0,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=230;
+                MoveL dropConveyor,vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=231;
+                rTool("VACUUM_OFF");
+                WaitTime 1;
+                IF oSS_VAC=1 THEN
+                    SetGO Go_Error,8;
+                    TPErase;
+                    TPWrite "Tool Vacuum OFF Error";
+                    Stop\AllMoveTasks;
+                ENDIF
+                count_palletToConveyor:=count_palletToConveyor+1;
+                TPWrite "Picked_palletToConveyor:"\num:=count_palletToConveyor;
+                MoveL Offs(dropConveyor,0,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=230;
+                set doRB_Job_Finish2;
+                reset doRB_Job_Finish2;
+            ENDFOR
+        ENDIF
+        IF count_palletToConveyor>=9 AND count_palletToConveyor<12 THEN
+            FOR f FROM count_palletToConveyor-9 TO 2 DO
+                MoveJ pP2_Wait_pallet,vWait,z0,tVacuum;
+                nCurrent_Position:=201;
+                rputPallet4:
+                MoveL Offs(putPallet,-60.5*f,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveL Offs(putPallet,-60.5*f,0,0),vWait,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=221;
+                rTool("VACUUM_ON");
+                WaitTime 1;
+                IF oSS_VAC=0 THEN
+                    GOTO rputPallet4;
+                ENDIF
+                MoveL Offs(putPallet,-60.5*f,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=220;
+                MoveJ pP2_Wait_pallet,vWait,z0,tVacuum;
+                nCurrent_Position:=201;
+                MoveJ pP2_Wait_palletTocnv,vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=201;
+                MoveJ pP2_Wait_cnvB,vWait,z10,tVacuum;
+                nCurrent_Position:=201;
+                MoveL Offs(dropConveyor,0,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=230;
+                MoveL dropConveyor,vWork,fine,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=231;
+                rTool("VACUUM_OFF");
+                WaitTime 1;
+                IF oSS_VAC=1 THEN
+                    SetGO Go_Error,8;
+                    TPErase;
+                    TPWrite "Tool Vacuum OFF Error";
+                    Stop\AllMoveTasks;
+                ENDIF
+                count_palletToConveyor:=count_palletToConveyor+1;
+                TPWrite "Picked_palletToConveyor:"\num:=count_palletToConveyor;
+                MoveL Offs(dropConveyor,0,0,value_offset),vWait,z10,tVacuum\WObj:=wobj0;
+                nCurrent_Position:=230;
+                set doRB_Job_Finish2;
+                reset doRB_Job_Finish2;
+                IF count_palletToConveyor=12 THEN
+                    Depalletizing_done_step1:=TRUE;
+                    TPWrite "Depalletizing Finish";
+                ELSE
+                    Depalletizing_done_step1:=false;
+                ENDIF
+            ENDFOR
+
+        ENDIF
+    ENDPROC
+
+    PROC text_R()
+        nCurrent_Position:=110;
+        MoveL Offs(R1_10,0,0,z_value_pen),Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_10,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=111;
+        MoveL R1_20,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_30,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_40,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_50,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_60,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_70,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_80,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_90,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_100,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_110,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_120,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_130,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_140,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_150,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveC R1_160,R1_170,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_180,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_190,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R1_200,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL Offs(R1_200,0,0,z_value_pen),v300,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=110;
+    ENDPROC
+
+    PROC text_R2()
+
+        MoveL Offs(R2_10,0,0,z_value_pen),v300,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=110;
+        MoveL R2_10,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=111;
+        MoveL R2_20,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R2_30,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveC R2_40,R2_50,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL R2_70,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL Offs(R2_70,0,0,z_value_pen),v300,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=110;
+    ENDPROC
+
+    PROC text_M()
+        MoveL Offs(M_10,0,0,z_value_pen),v300,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=110;
+        MoveL M_10,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=111;
+        MoveL M_20,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_30,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_40,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_50,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_60,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_70,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_80,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_90,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_100,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_110,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_120,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_130,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_140,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_150,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_160,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_170,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_180,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_190,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_200,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_210,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_220,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_230,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_240,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_250,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL M_260,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=110;
+        MoveL Offs(M_260,0,0,z_value_pen),v300,fine,tPen\WObj:=wobj_penVBOT;
+    ENDPROC
+
+    PROC text_I()
+        MoveL Offs(I_10,0,0,z_value_pen),v300,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=110;
+        MoveL I_10,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=111;
+        MoveL I_20,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_30,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_40,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_50,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_60,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_70,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_80,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_90,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_100,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_110,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_120,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL I_130,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL Offs(I_130,0,0,z_value_pen),v300,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=110;
+    ENDPROC
+
+    PROC text_T()
+        MoveL Offs(T_10,0,0,z_value_pen),v300,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=110;
+        MoveL T_10,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=111;
+        MoveL T_20,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_30,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_40,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_50,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_60,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_70,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_80,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_90,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_100,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_110,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_120,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_130,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_140,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_150,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_160,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL T_170,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL Offs(T_170,0,0,z_value_pen),v300,fine,tPen\WObj:=wobj_penVBOT;
+        nCurrent_Position:=110;
+    ENDPROC
+ENDMODULE

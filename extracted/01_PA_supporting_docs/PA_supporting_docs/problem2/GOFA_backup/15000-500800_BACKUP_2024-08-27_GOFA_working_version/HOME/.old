@@ -1,0 +1,94 @@
+MODULE M1_Data_NoEdit
+
+    PERS tooldata tPen:=[TRUE,[[0,152,98.5],[0.707106781,-0.707106781,0,0]],[1,[0,0,1],[1,0,0,0],0,0,0]];
+    PERS tooldata tGripper:=[TRUE,[[-0.2,-52.75,166.8],[1,0,0,0]],[1,[0,0,1],[1,0,0,0],0,0,0]];
+    PERS tooldata tVacuum:=[TRUE,[[-83.4,0,98.5],[0.707106781,0,-0.707106781,0]],[1,[0,0,1],[1,0,0,0],0,0,0]];
+
+    VAR intnum tTrapHome;
+
+    PERS bool bRework;
+    PERS num nModel;
+    PERS num nCurrent_Position:=111;
+    PERS num nCurrent_Process:=1;
+    PERS robtarget pHomeChk_Temp:=[[138.569,113.557,32.2533],[0.0198072,0.998037,0.0594148,-0.000239377],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget home:=[[304.35,-8.81,622.19],[0.029016,-0.718985,0.69355,-0.0347542],[-1,-1,-2,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget p_ready_to_write:=[[0.0,0.0,250],[0,1,0,0],[0,0,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Recipe1_pP1_Approach:=[[122.20,293.79,762.68],[0.47959,-0.476794,0.528415,-0.513262],[0,-1,-1,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Recipe1_pP1_Wait:=[[121.12,544.75,709.06],[0.479595,-0.476798,0.528404,-0.513266],[0,-1,0,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget p_draw:=[[121.09,638.47,524.78],[0.479599,-0.476807,0.528407,-0.51325],[0,-1,0,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Recipe2_pP2_Approach:=[[122.20,293.79,762.68],[0.47959,-0.476794,0.528415,-0.513262],[0,-1,-1,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Recipe2_pP2_Wait:=[[121.12,544.75,709.06],[0.479595,-0.476798,0.528404,-0.513266],[0,-1,0,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Recipe3_pP3_Approach:=[[122.20,293.79,762.68],[0.47959,-0.476794,0.528415,-0.513262],[0,-1,-1,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Recipe3_pP3_Wait:=[[121.12,544.75,709.06],[0.479595,-0.476798,0.528404,-0.513266],[0,-1,0,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Recipe4_pP4_Approach:=[[122.20,293.79,762.68],[0.47959,-0.476794,0.528415,-0.513262],[0,-1,-1,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Recipe4_pP4_Wait:=[[121.12,544.75,709.06],[0.479595,-0.476798,0.528404,-0.513266],[0,-1,0,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget c5;
+    PERS robtarget c6;
+    PERS robtarget c7;
+    PERS robtarget up1;
+    PERS robtarget up2;
+    PERS robtarget up3;
+
+    PERS robtarget down1_1;
+    PERS robtarget down1_2;
+    PERS robtarget down1_3;
+    PERS robtarget down1_4;
+    PERS robtarget down1_5;
+
+    PERS robtarget down2_1;
+    PERS robtarget down2_2;
+    PERS robtarget down2_3;
+    PERS robtarget down2_4;
+    PERS robtarget down2_5;
+
+    PERS robtarget down3_1;
+    PERS robtarget down3_2;
+    PERS robtarget down3_3;
+    PERS robtarget down3_4;
+    PERS robtarget down3_5;
+
+
+
+
+    PERS bool bP1_Working;
+    PERS bool bP2_Working;
+    PERS bool bP3_Working;
+    PERS bool bP4_Working;
+
+    PERS num num_color;
+    PERS bool place_done;
+    PERS bool PnP_with_color_complete:=TRUE;
+    VAR bool bTool_OPEN_Error1:=FALSE;
+    VAR bool bTool_CLOSE_Error1:=FALSE;
+    PERS bool PICK_DONE;
+    PERS num n_R_pos:=1;
+    PERS num n_M_pos:=1;
+    PERS num n_I_pos:=1;
+    PERS num n_T_pos:=1;
+    PERS num table_index:=1;
+    PERS num table_index1:=1;
+
+    VAR num z_value_pen:=20;
+
+
+
+
+    PERS num value_offset:=100;
+    PERS robtarget putPallet_2;
+    PERS num count_conveyorToSlide;
+    PERS num count_sileToPallet;
+    PERS num count_palletToConveyor;
+    PERS bool Palletizing_done:=FALSE;
+    PERS bool Depalletizing_done:=FALSE;
+    PERS bool Depalletizing_done_step1:=FALSE;
+
+    PERS speeddata vApproach:=[3000,500,1000,1000];
+    PERS speeddata vWait:=[3000,500,1000,1000];
+    PERS speeddata vWork:=[2000,500,1000,1000];
+    PERS speeddata vdropp4:=[200,500,1000,1000];
+    PERS speeddata Vhome:=[100,500,1000,1000];
+    PERS speeddata vDraw:=[100,500,1000,1000];
+    PERS speeddata vDrop:=[50,500,1000,1000];
+    PERS bool nPosPlace:=FALSE;
+    
+ENDMODULE

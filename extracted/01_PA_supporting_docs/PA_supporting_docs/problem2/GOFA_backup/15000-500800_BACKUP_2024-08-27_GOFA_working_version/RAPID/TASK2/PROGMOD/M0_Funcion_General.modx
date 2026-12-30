@@ -1,0 +1,119 @@
+MODULE M0_Funcion_General
+
+    PROC rInitialize()
+        iVersion;
+        rSetting;
+        CallByVar "rPositionRecipe_",1;
+    ENDPROC
+
+    PROC rSetting()
+        Reset iRB_VACOn;
+        Reset iRB_VACBlo;
+        Reset iRB_GripA;
+        Reset iRB_GripB;
+        Reset doRB_Job_Request;
+        Reset doRB_Job_Complete;
+        reset doRB_InHome_Pos;
+        Reset doRB_Job_Finish1;
+        Reset doRB_Job_Finish2;
+        SetGO Go_Error,0;
+        n_R_pos:=1;
+        n_M_pos:=1;
+        n_I_pos:=1;
+        n_T_pos:=1;
+        table_index:=1;
+        table_index1:=1;
+        count_conveyorToSlide:=0;
+        count_sileToPallet:=0;
+        count_palletToConveyor:=0;
+        Depalletizing_done_step1:=FALSE;
+        Depalletizing_done:=FALSE;
+        Palletizing_done:=FALSE;
+
+    ENDPROC
+
+    PROC rRESET_DO()
+        Reset iRB_VACOn;
+        Reset iRB_VACBlo;
+        Reset iRB_GripA;
+        Reset iRB_GripB;
+        Reset doRB_Job_Request;
+        Reset doRB_Job_Complete;
+        reset doRB_InHome_Pos;
+        Reset doRB_Job_Finish1;
+        Reset doRB_Job_Finish2;
+        SetGO Go_Error,0;
+        n_R_pos:=1;
+        n_M_pos:=1;
+        n_I_pos:=1;
+        n_T_pos:=1;
+    ENDPROC
+
+    PROC rTool(string sToolAct)
+        IF sToolAct="VACUUM_ON" THEN
+            Set iRB_VACOn;
+            Reset iRB_VACBlo;
+        ELSEIF sToolAct="VACUUM_OFF" THEN
+            reset iRB_VACOn;
+            set iRB_VACBlo;
+        ELSEIF sToolAct="GRIPPER_CLOSE" THEN
+            Reset iRB_GripB;
+            Reset iRB_GripA;
+            PulseDO\PLength:=0.5,iRB_GripB;
+        ELSEIF sToolAct="GRIPPER_OPEN" THEN
+            Reset iRB_GripB;
+            Reset iRB_GripA;
+            PulseDO\PLength:=0.5,iRB_GripA;
+        ELSEIF sToolAct="GRIPPER_CLOSE_CHECK" THEN
+
+            CheckClose:
+            bTool_CLOSE_Error1:=FALSE;
+            !
+            WaitUntil diRB_GripB=1\MaxTime:=5\TimeFlag:=bTool_CLOSE_Error1;
+            IF bTool_CLOSE_Error1=TRUE THEN
+                bTool_CLOSE_Error1:=FALSE;
+                TPErase;
+                TPWrite "Tool Gripper CLOSE Error";
+                SetGO Go_Error,1;
+                bRework:=TRUE;
+                Stop\AllMoveTasks;
+                IF bRework=TRUE THEN
+                    Reset iRB_GripB;
+                    Reset iRB_GripA;
+                    PulseDO\PLength:=0.5,iRB_GripB;
+                    bRework:=False;
+                    GOTO CheckClose;
+                ENDIF
+            ENDIF
+        ELSEIF sToolAct="GRIPPER_OPEN_CHECK" THEN
+
+            Checkopen:
+            !
+            bTool_OPEN_Error1:=FALSE;
+            WaitUntil diRB_GripA=1\MaxTime:=5\TimeFlag:=bTool_OPEN_Error1;
+            IF bTool_OPEN_Error1=TRUE THEN
+                bTool_OPEN_Error1:=FALSE;
+                TPErase;
+                TPWrite "Tool Gripper OPEN Error";
+                SetGO Go_Error,2;
+                bRework:=TRUE;
+                Stop\AllMoveTasks;
+                IF bRework=TRUE THEN
+                    Reset iRB_GripB;
+                    Reset iRB_GripA;
+                    PulseDO\PLength:=0.5,iRB_GripA;
+                    bRework:=False;
+                    GOTO Checkopen;
+                ENDIF
+            ENDIF
+        ENDIF
+
+    ENDPROC
+
+    PROC iVersion()
+        TPErase;
+        TPWrite "Robot GOFA:  ";
+        TPWrite "Project: RMIT";
+        TPWrite "By: ABB ";
+    ENDPROC
+ENDMODULE

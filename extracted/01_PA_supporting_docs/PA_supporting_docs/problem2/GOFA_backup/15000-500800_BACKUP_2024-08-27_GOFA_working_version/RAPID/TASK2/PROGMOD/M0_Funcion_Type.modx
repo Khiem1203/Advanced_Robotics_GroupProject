@@ -1,0 +1,194 @@
+MODULE M0_Funcion_Type
+    PROC rHome()
+        IF oSS_VAC=1 THEN
+            TPErase;
+            TPWrite "Please turn on the manual mode to turn off the vacuum ";
+            TPWrite "check the tool if it is holding component";
+        ENDIF
+        Waituntil oSS_VAC=0;
+        rRESET_DO;
+        IF doRB_InHome_Pos=1 THEN
+            nCurrent_Process:=0;
+            RETURN ;
+        ELSE
+            IF nCurrent_Position=100 OR nCurrent_Position=200 OR nCurrent_Position=300 OR nCurrent_Position=400 THEN
+                MoveJ home,Vhome,fine,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=101 OR nCurrent_Position=110 THEN
+                MoveJ pP1_Wait,Vhome,z1,tPen\WObj:=wobj_penVBOT;
+                MoveJ pP1_Approach,Vhome,z1,tPen\WObj:=wobj_penVBOT;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=201 OR nCurrent_Position=210 OR nCurrent_Position=220 OR nCurrent_Position=230 OR nCurrent_Position=240 OR nCurrent_Position=250 THEN
+                MoveJ pP2_Wait,Vhome,z1,tool0\WObj:=wobj0;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=301 OR nCurrent_Position=310 OR nCurrent_Position=320 OR nCurrent_Position=330 THEN
+                MoveJ pP3_Wait,Vhome,z1,tGripper\WObj:=wobj0;
+                MoveJ pP3_Approach,Vhome,z1,tGripper\WObj:=wobj0;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=401 OR nCurrent_Position=410 THEN
+                MoveJ pP4_Wait,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP4_Approach,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=111 THEN
+                pHomeChk_Temp:=CRobT(\Tool:=tPen\WObj:=wobj_penVBOT);
+                MoveL pHomeChk_Temp,Vhome,z1,tPen\WObj:=wobj_penVBOT;
+                MoveL Offs(pHomeChk_Temp,0,0,100),Vhome,z1,tPen\WObj:=wobj_penVBOT;
+                MoveJ pP1_Wait,Vhome,z1,tPen\WObj:=wobj_penVBOT;
+                MoveJ pP1_Approach,Vhome,z1,tPen\WObj:=wobj_penVBOT;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=211 THEN
+                pHomeChk_Temp:=CRobT(\Tool:=tVacuum\WObj:=wobj0);
+                MoveL pHomeChk_Temp,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveL Offs(pHomeChk_Temp,0,0,150),Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP2_Wait_slide,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP2_Wait,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=221 THEN
+                pHomeChk_Temp:=CRobT(\Tool:=tVacuum\WObj:=wobj0);
+                MoveL pHomeChk_Temp,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveL Offs(pHomeChk_Temp,0,0,150),Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP2_Wait_pallet,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP2_Wait,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=231 THEN
+                pHomeChk_Temp:=CRobT(\Tool:=tVacuum\WObj:=wobj0);
+                MoveL pHomeChk_Temp,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveL Offs(pHomeChk_Temp,0,0,150),Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP2_Wait_cnvB,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP2_Wait,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=241 THEN
+                pHomeChk_Temp:=CRobT(\Tool:=tVacuum\WObj:=wobj0);
+                MoveL pHomeChk_Temp,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveL Offs(pHomeChk_Temp,0,0,150),Vhome,fine,tVacuum\WObj:=wobj0;
+                MoveJ pP2_Wait_cnvA,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP2_Wait,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=251 THEN
+                pHomeChk_Temp:=CRobT(\Tool:=tVacuum\WObj:=wobj0);
+                MoveL pHomeChk_Temp,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveL Offs(pHomeChk_Temp,0,0,150),Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP2_Wait_slide_high,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP2_Wait,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=311 OR nCurrent_Position=321 OR nCurrent_Position=331 THEN
+                pHomeChk_Temp:=CRobT(\Tool:=tGripper\WObj:=wobj0);
+                MoveL pHomeChk_Temp,Vhome,z1,tGripper\WObj:=wobj0;
+                MoveL Offs(pHomeChk_Temp,0,0,100),Vhome,z1,tGripper\WObj:=wobj0;
+                MoveJ pP3_Wait,Vhome,z1,tGripper\WObj:=wobj0;
+                MoveJ pP3_Approach,Vhome,z1,tGripper\WObj:=wobj0;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ELSEIF nCurrent_Position=411 THEN
+                pHomeChk_Temp:=CRobT(\Tool:=tVacuum\WObj:=wobj0);
+                MoveL pHomeChk_Temp,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveL Offs(pHomeChk_Temp,0,0,100),Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP4_Wait,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ pP4_Approach,Vhome,z1,tVacuum\WObj:=wobj0;
+                MoveJ home,Vhome,z1,tool0\WObj:=wobj0;
+                nCurrent_Position:=0;
+            ENDIF
+
+        ENDIF
+        IF nCurrent_Position=0 THEN
+            Set doRB_InHome_Pos;
+        ELSE
+            Reset doRB_InHome_Pos;
+        ENDIF
+
+    ENDPROC
+
+    PROC rPtoPCourse(string sPtoP)
+        IF sPtoP="P1" THEN
+            IF nCurrent_Process=0 THEN
+                MoveL pP1_Approach,vApproach,z20,tGripper;
+            ELSEIF nCurrent_Process=1 THEN
+                bP1_Working:=FALSE;
+                !
+            ELSEIF nCurrent_Process=2 THEN
+                bP2_Working:=FALSE;
+                MoveJ pP2_Approach,vApproach,z20,tGripper;
+                MoveJ pP1_Approach,vApproach,z20,tGripper;
+            ELSEIF nCurrent_Process=3 THEN
+                bP3_Working:=FALSE;
+                MoveJ pP3_Approach,vApproach,z20,tGripper;
+                MoveJ pP1_Approach,vApproach,z20,tGripper;
+            ELSEIF nCurrent_Process=4 THEN
+                bP4_Working:=FALSE;
+                MoveJ pP4_Approach,vApproach,z20,tGripper;
+                MoveJ pP1_Approach,vApproach,z20,tGripper;
+
+            ENDIF
+
+        ELSEIF sPtoP="P2" THEN
+            IF nCurrent_Process=0 THEN
+                MoveJ pP2_Approach,vApproach,z20,tGripper;
+            ELSEIF nCurrent_Process=1 THEN
+                bP1_Working:=FALSE;
+                MoveL pP1_Approach,vWait,fine,tGripper;
+                MoveL pP2_Approach,vWait,fine,tGripper;
+            ELSEIF nCurrent_Process=2 THEN
+                bP2_Working:=FALSE;
+                !
+            ELSEIF nCurrent_Process=3 THEN
+                bP3_Working:=FALSE;
+                MoveL pP3_Approach,vWait,fine,tGripper;
+                MoveL pP2_Approach,vWait,fine,tGripper;
+            ELSEIF nCurrent_Process=4 THEN
+                bP4_Working:=FALSE;
+                MoveL pP4_Approach,vWait,fine,tGripper;
+                MoveL pP2_Approach,vWait,fine,tGripper;
+                !
+            ENDIF
+
+        ELSEIF sPtoP="P3" THEN
+            IF nCurrent_Process=0 THEN
+                MoveJ pP3_Approach,vApproach,z10,tGripper;
+            ELSEIF nCurrent_Process=1 THEN
+                bP1_Working:=FALSE;
+                MoveJ pP1_Approach,vApproach,fine,tGripper;
+                MoveJ pP3_Approach,vApproach,fine,tGripper;
+            ELSEIF nCurrent_Process=2 THEN
+                bP2_Working:=FALSE;
+                MoveJ pP2_Approach,vApproach,z20,tGripper;
+                MoveJ pP3_Approach,vApproach,z20,tGripper;
+            ELSEIF nCurrent_Process=3 THEN
+                bP3_Working:=FALSE;
+                !
+            ELSEIF nCurrent_Process=4 THEN
+                bP4_Working:=FALSE;
+                MoveL pP4_Approach,vApproach,z20,tGripper;
+                MoveJ pP3_Approach,vApproach,z20,tGripper;
+            ENDIF
+        ELSEIF sPtoP="P4" THEN
+            IF nCurrent_Process=0 THEN
+                MoveL pP4_Approach,vApproach,z20,tGripper;
+            ELSEIF nCurrent_Process=1 THEN
+                bP1_Working:=FALSE;
+                MoveL pP1_Approach,vApproach,z20,tGripper;
+                MoveJ pP4_Approach,vApproach,z20,tGripper;
+            ELSEIF nCurrent_Process=2 THEN
+                bP2_Working:=FALSE;
+                MoveL pP2_Approach,vApproach,z20,tGripper;
+                MoveJ pP4_Approach,vApproach,z20,tGripper;
+            ELSEIF nCurrent_Process=3 THEN
+                bP3_Working:=FALSE;
+                MoveL pP3_Approach,vApproach,z20,tGripper;
+                MoveJ pP4_Approach,vApproach,z20,tGripper;
+            ELSEIF nCurrent_Process=4 THEN
+                bP4_Working:=FALSE;
+
+            ENDIF
+        ENDIF
+    ENDPROC
+ENDMODULE

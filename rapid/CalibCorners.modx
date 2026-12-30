@@ -1,0 +1,454 @@
+MODULE CalibCorners
+    ! MANU2478 AT2 Problem 2a: calibrate the A4 drawing surface.
+    ! Robot: CRB 15000-5/0.95 (GoFa), OmniCore RobotWare 7, task T_ROB1.
+    !
+    ! CalibrateCorners: jog the pen onto the 4 corners with pendant keys,
+    !                   record them, build ccSheet, write HOME:/corners.csv.
+    ! VerifyCorners:    hover 5 mm above each recorded corner as a check.
+    !
+    ! Corner order: 1=(0,0) 2=(297,0) 3=(297,210) 4=(0,210)
+    ! X runs from corner 1 to corner 2, Y from corner 1 to corner 4.
+
+    ! ---------------- Sheet size and heights, all in mm ----------------
+    LOCAL CONST num kSheetX:=297;
+    LOCAL CONST num kSheetY:=210;
+    ! Guessed touch height in wCalGuess
+    LOCAL CONST num kTouchZ:=-3.5;
+    ! Hover height above the guessed touch height
+    LOCAL CONST num kHover:=30;
+    ! Height for travel between corners
+    LOCAL CONST num kTravelZ:=100;
+    ! Safe start and end height above the sheet centre
+    LOCAL CONST num kSafeZ:=200;
+
+    ! ---------------- Software limits for jogging, in mm ---------------
+    ! Lowest: this far below the guessed touch height
+    LOCAL CONST num kMaxDown:=15;
+    ! Highest: this far above the hover height
+    LOCAL CONST num kMaxUp:=50;
+    ! Sideways: this far from the nominal corner, in X and in Y
+    LOCAL CONST num kMaxSide:=60;
+
+    ! ---------------- Pen pose and nominal corners ----------------------
+    LOCAL CONST orient kPenRot:=[0,0.998232,0.059439,0];
+    LOCAL CONST confdata kPenConf:=[0,1,-3,0];
+    LOCAL CONST extjoint kNoExt:=[9E9,9E9,9E9,9E9,9E9,9E9];
+    LOCAL CONST pos kCorner{4}:=[[0,0,0],[297,0,0],[297,210,0],[0,210,0]];
+
+    ! Copy of the lab's tPen
+    LOCAL PERS tooldata tCalPen:=[TRUE,[[0,152,98.5],
+        [0.707106781,-0.707106781,0,0]],
+        [1,[0,0,1],[1,0,0,0],0,0,0]];
+
+    ! Copy of the lab's wobj_penVBOT (2024 backup). Only a GUESS.
+    LOCAL PERS wobjdata wCalGuess:=[FALSE,TRUE,"",
+        [[47.95891,349.606,372.3747],
+        [0.9999749,0.004854716,-0.004495756,0.002523154]],
+        [[0,0,0],[1,0,0,0]]];
+
+    ! TRUE: in the VIRTUAL controller run without button presses.
+    ! It has no effect on the real robot (see AutoSim).
+    LOCAL PERS bool bAutoSim:=TRUE;
+
+    ! TRUE if the stored corners came from a simulated run
+    LOCAL PERS bool bSimData:=FALSE;
+
+    ! ---------------- Results -------------------------------------------
+    ! TRUE only after a complete calibration
+    PERS bool ccDone:=FALSE;
+    ! Recorded pen tip positions in wobj0
+    PERS robtarget ccCorner{4}:=[
+        [[0,0,0],[1,0,0,0],[0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]],
+        [[0,0,0],[1,0,0,0],[0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]],
+        [[0,0,0],[1,0,0,0],[0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]],
+        [[0,0,0],[1,0,0,0],[0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]]];
+    ! Recorded joint angles in degrees
+    PERS jointtarget ccJoint{4}:=[
+        [[0,0,0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]],
+        [[0,0,0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]],
+        [[0,0,0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]],
+        [[0,0,0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]]];
+    ! Calibrated sheet frame: origin at sheet CENTRE, Z up
+    PERS wobjdata ccSheet:=[FALSE,TRUE,"",[[0,0,0],[1,0,0,0]],
+        [[0,0,0],[1,0,0,0]]];
+
+    ! Main calibration: move over each corner, let the user touch it,
+    ! record it, then compute and save the results.
+    PROC CalibrateCorners()
+        VAR num answer;
+
+        TPErase;
+        TPWrite "CORNER CALIBRATION: the robot will MOVE.";
+        TPWrite "It visits 4 corners; you lower the pen.";
+        TPWrite "1. Pen cover must be OFF.";
+        TPWrite "2. Robot must start from HOME position.";
+        TPWrite "3. Manual mode, reduced speed.";
+        TPWrite "4. One person stays on the E-stop.";
+        IF NOT AutoSim() THEN
+            TPReadFK answer,"Ready to start?","Start",stEmpty,stEmpty,
+                stEmpty,"Cancel";
+            IF answer<>1 THEN
+                TPWrite "Cancelled. The robot did not move.";
+                RETURN;
+            ENDIF
+        ENDIF
+
+        ! From here on the old results are no longer valid
+        ccDone:=FALSE;
+        bSimData:=AutoSim();
+        SetupMotion;
+        GoSafePoint;
+        FOR i FROM 1 TO 4 DO
+            DoCorner i;
+        ENDFOR
+        GoSafePoint;
+        RestoreMotion;
+
+        IF BuildSheet() THEN
+            SaveCsv;
+            ccDone:=TRUE;
+            TPWrite "Calibration complete.";
+        ELSE
+            SaveCsv;
+            TPWrite "NOT complete. Please calibrate again.";
+        ENDIF
+        IF NOT AutoSim() THEN
+            TPReadFK answer,"Read the results above.",stEmpty,stEmpty,
+                stEmpty,stEmpty,"OK";
+        ENDIF
+    ENDPROC
+
+    ! Check: visit 5 mm above (base Z) each recorded corner.
+    PROC VerifyCorners()
+        VAR num answer;
+        VAR robtarget pHigh;
+        VAR robtarget pNear;
+        VAR bool stopNow:=FALSE;
+        VAR num n:=1;
+
+        TPErase;
+        IF NOT ccDone THEN
+            TPWrite "No valid calibration.";
+            TPWrite "Run CalibrateCorners first.";
+            RETURN;
+        ENDIF
+        ! Never replay simulated corners on the real robot
+        IF bSimData AND RobOS() THEN
+            TPWrite "Corners are from a SIMULATION.";
+            TPWrite "Run CalibrateCorners on this robot.";
+            RETURN;
+        ENDIF
+        TPWrite "VERIFY: the robot will MOVE.";
+        TPWrite "It stops 5 mm above each corner.";
+        TPWrite "Start from HOME. Pen cover OFF.";
+        TPWrite "One person stays on the E-stop.";
+        IF NOT AutoSim() THEN
+            TPReadFK answer,"Ready to start?","Start",stEmpty,stEmpty,
+                stEmpty,"Cancel";
+            IF answer<>1 THEN
+                TPWrite "Cancelled. The robot did not move.";
+                RETURN;
+            ENDIF
+        ENDIF
+
+        SetupMotion;
+        GoSafePoint;
+        WHILE n<=4 AND (NOT stopNow) DO
+            pHigh:=ccCorner{n};
+            pHigh.trans.z:=ccCorner{n}.trans.z+kTravelZ;
+            pNear:=ccCorner{n};
+            pNear.trans.z:=ccCorner{n}.trans.z+5;
+            MoveL pHigh,v100,fine,tCalPen\WObj:=wobj0;
+            MoveL pNear,v10,fine,tCalPen\WObj:=wobj0;
+            IF NOT AutoSim() THEN
+                TPErase;
+                TPWrite "Pen should be 5 mm above corner "\Num:=n;
+                TPReadFK answer,"Check, then choose.","Next",stEmpty,
+                    stEmpty,stEmpty,"Stop";
+                stopNow:=answer=5;
+            ENDIF
+            ! Always lift straight up before going anywhere else
+            MoveL pHigh,v10,fine,tCalPen\WObj:=wobj0;
+            n:=n+1;
+        ENDWHILE
+        GoSafePoint;
+        RestoreMotion;
+        TPWrite "Verification finished.";
+    ENDPROC
+
+    ! TRUE only in the virtual controller with bAutoSim set.
+    ! RobOS() is TRUE on a real controller, so this is FALSE there.
+    LOCAL FUNC bool AutoSim()
+        IF RobOS() THEN
+            RETURN FALSE;
+        ENDIF
+        RETURN bAutoSim;
+    ENDFUNC
+
+    ! Motion settings: one arm configuration, speed capped at 100 mm/s.
+    LOCAL PROC SetupMotion()
+        PDispOff;
+        ConfJ\On;
+        ConfL\Off;
+        VelSet 100,100;
+    ENDPROC
+
+    ! Put the motion settings back to normal.
+    LOCAL PROC RestoreMotion()
+        ConfL\On;
+        VelSet 100,5000;
+    ENDPROC
+
+    ! Build a pen-down target in wCalGuess coordinates.
+    LOCAL FUNC robtarget GuessPoint(num x,num y,num z)
+        VAR robtarget p;
+
+        p.trans:=[x,y,z];
+        p.rot:=kPenRot;
+        p.robconf:=kPenConf;
+        p.extax:=kNoExt;
+        RETURN p;
+    ENDFUNC
+
+    ! Joint move to the safe point high above the sheet centre.
+    LOCAL PROC GoSafePoint()
+        MoveJ GuessPoint(kSheetX/2,kSheetY/2,kSafeZ),v100,fine,
+            tCalPen\WObj:=wCalGuess;
+    ENDPROC
+
+    ! One corner: approach from above, jog, record, lift straight up.
+    LOCAL PROC DoCorner(num n)
+        VAR num offX:=0;
+        VAR num offY:=0;
+        ! Height above the guessed touch point
+        VAR num offZ:=0;
+        VAR num stepMm:=1;
+        VAR num answer;
+        VAR bool keepIt:=FALSE;
+
+        offZ:=kHover;
+        MoveL GuessPoint(kCorner{n}.x,kCorner{n}.y,kTravelZ),v100,fine,
+            tCalPen\WObj:=wCalGuess;
+        ! The platform height is only a guess: look before going lower
+        IF NOT AutoSim() THEN
+            TPErase;
+            TPWrite "Next: down to 30 mm above the GUESSED height.";
+            TPWrite "Pen is now about 100 mm above it.";
+            TPWrite "If the gap looks too small, press STOP.";
+            TPReadFK answer,"Clear to go down?","Go down",stEmpty,
+                stEmpty,stEmpty,stEmpty;
+        ENDIF
+        MoveL GuessPoint(kCorner{n}.x,kCorner{n}.y,kTouchZ+offZ),v50,fine,
+            tCalPen\WObj:=wCalGuess;
+
+        IF AutoSim() THEN
+            ! Simulation only: go straight to the guessed touch point
+            offZ:=0;
+            MoveL GuessPoint(kCorner{n}.x,kCorner{n}.y,kTouchZ),v10,fine,
+                tCalPen\WObj:=wCalGuess;
+            RecordCorner n;
+        ELSE
+            WHILE NOT keepIt DO
+                JogCorner n,offX,offY,offZ,stepMm;
+                RecordCorner n;
+                TPErase;
+                TPWrite "Recorded corner "\Num:=n;
+                TPReadFK answer,"Keep this point?","Keep",stEmpty,
+                    stEmpty,stEmpty,"Redo";
+                keepIt:=answer=1;
+            ENDWHILE
+        ENDIF
+
+        MoveL GuessPoint(kCorner{n}.x+offX,kCorner{n}.y+offY,kTravelZ),
+            v10,fine,tCalPen\WObj:=wCalGuess;
+    ENDPROC
+
+    ! Step menu. Each key press makes one small slow linear move.
+    ! Returns when the user presses RECORD.
+    ! The target is always built from the stored offsets.
+    LOCAL PROC JogCorner(num n,INOUT num offX,INOUT num offY,
+        INOUT num offZ,INOUT num stepMm)
+        VAR num key;
+        VAR num newX;
+        VAR num newY;
+        VAR num newZ;
+        VAR bool recordNow:=FALSE;
+        VAR string note:="";
+
+        WHILE NOT recordNow DO
+            newX:=offX;
+            newY:=offY;
+            newZ:=offZ;
+            ShowStatus n,offX,offY,offZ,stepMm,note;
+            note:="";
+            TPReadFK key,"Touch the corner, then RECORD.",
+                "Down","Up","Step","X/Y","RECORD";
+            TEST key
+            CASE 1:
+                newZ:=offZ-stepMm;
+            CASE 2:
+                newZ:=offZ+stepMm;
+            CASE 3:
+                ! Step size cycles 5 -> 1 -> 0.2 -> 5
+                IF stepMm>2 THEN
+                    stepMm:=1;
+                ELSEIF stepMm>0.5 THEN
+                    stepMm:=0.2;
+                ELSE
+                    stepMm:=5;
+                ENDIF
+            CASE 4:
+                ShowStatus n,offX,offY,offZ,stepMm,"";
+                TPWrite "WARNING: lift first, or the pen drags!";
+                TPReadFK key,"X: to corner 2.  Y: to corner 4.",
+                    "X-","X+","Y-","Y+","Back";
+                TEST key
+                CASE 1:
+                    newX:=offX-stepMm;
+                CASE 2:
+                    newX:=offX+stepMm;
+                CASE 3:
+                    newY:=offY-stepMm;
+                CASE 4:
+                    newY:=offY+stepMm;
+                DEFAULT:
+                ENDTEST
+            CASE 5:
+                recordNow:=TRUE;
+            DEFAULT:
+            ENDTEST
+
+            ! Remove small rounding errors before checking the limits
+            newX:=Round(newX\Dec:=2);
+            newY:=Round(newY\Dec:=2);
+            newZ:=Round(newZ\Dec:=2);
+
+            IF newX<>offX OR newY<>offY OR newZ<>offZ THEN
+                IF newZ<-kMaxDown THEN
+                    note:="REFUSED: lower limit reached.";
+                ELSEIF newZ>kHover+kMaxUp THEN
+                    note:="REFUSED: upper limit reached.";
+                ELSEIF Abs(newX)>kMaxSide OR Abs(newY)>kMaxSide THEN
+                    note:="REFUSED: sideways limit reached.";
+                ELSE
+                    offX:=newX;
+                    offY:=newY;
+                    offZ:=newZ;
+                    MoveL GuessPoint(kCorner{n}.x+offX,kCorner{n}.y+offY,
+                        kTouchZ+offZ),v10,fine,tCalPen\WObj:=wCalGuess;
+                ENDIF
+            ENDIF
+        ENDWHILE
+    ENDPROC
+
+    ! Show corner number, step size and offset from the guess.
+    LOCAL PROC ShowStatus(num n,num offX,num offY,num offZ,num stepMm,
+        string note)
+        TPErase;
+        TPWrite "Corner "+NumToStr(n,0)+" of 4.  Step "
+            +NumToStr(stepMm,1)+" mm";
+        TPWrite "Offset from guess [mm]:";
+        TPWrite "X "+NumToStr(offX,1)+"  Y "+NumToStr(offY,1)
+            +"  Z "+NumToStr(offZ,1);
+        IF note<>"" THEN
+            TPWrite note;
+        ENDIF
+    ENDPROC
+
+    ! Wait until the robot is still, then store position and joints.
+    LOCAL PROC RecordCorner(num n)
+        WaitRob\InPos;
+        WaitTime 0.5;
+        ccCorner{n}:=CRobT(\Tool:=tCalPen\WObj:=wobj0);
+        ccJoint{n}:=CJointT();
+    ENDPROC
+
+    ! Make ccSheet from the 4 corners and report how good they are.
+    ! Returns FALSE if no frame can be made from the points.
+    LOCAL FUNC bool BuildSheet()
+        VAR pose frame;
+        VAR pose inverse;
+        VAR pos local1;
+        VAR pos local3;
+        VAR num offPlane;
+
+        ! Origin at corner 1, X towards corner 2, Y to corner 4, Z up
+        frame:=DefFrame(ccCorner{1},ccCorner{2},ccCorner{4});
+        ! Move the origin to the middle of the 4 corners
+        frame.trans.x:=(ccCorner{1}.trans.x+ccCorner{2}.trans.x
+            +ccCorner{3}.trans.x+ccCorner{4}.trans.x)/4;
+        frame.trans.y:=(ccCorner{1}.trans.y+ccCorner{2}.trans.y
+            +ccCorner{3}.trans.y+ccCorner{4}.trans.y)/4;
+        frame.trans.z:=(ccCorner{1}.trans.z+ccCorner{2}.trans.z
+            +ccCorner{3}.trans.z+ccCorner{4}.trans.z)/4;
+        ccSheet.uframe:=frame;
+
+        TPErase;
+        ShowEdge "1-2",1,2,kSheetX;
+        ShowEdge "2-3",2,3,kSheetY;
+        ShowEdge "3-4",3,4,kSheetX;
+        ShowEdge "4-1",4,1,kSheetY;
+
+        ! Distance of corner 3 from the plane through corners 1, 2, 4
+        inverse:=PoseInv(frame);
+        local1:=PoseVect(inverse,ccCorner{1}.trans);
+        local3:=PoseVect(inverse,ccCorner{3}.trans);
+        offPlane:=local3.z-local1.z;
+        TPWrite "Corner 3 off plane [mm]: "+NumToStr(offPlane,2);
+        IF Abs(offPlane)>2 THEN
+            TPWrite "WARNING: more than 2 mm. Check corners.";
+        ENDIF
+        RETURN TRUE;
+    ERROR
+        IF ERRNO=ERR_FRAME THEN
+            TPWrite "ERROR: corners do not make a frame.";
+            RETURN FALSE;
+        ENDIF
+    ENDFUNC
+
+    ! Show one edge length, warn if it is over 5 mm from nominal.
+    LOCAL PROC ShowEdge(string name,num a,num b,num nominal)
+        VAR num length;
+
+        length:=Distance(ccCorner{a}.trans,ccCorner{b}.trans);
+        TPWrite "Edge "+name+" [mm]: "+NumToStr(length,1)
+            +" (nominal "+NumToStr(nominal,0)+")";
+        IF Abs(length-nominal)>5 THEN
+            TPWrite "WARNING: edge "+name+" is wrong by over 5 mm";
+        ENDIF
+    ENDPROC
+
+    ! Write HOME:/corners.csv (mm in wobj0, joints in degrees).
+    ! Each row is written in 3 parts because strings max out at 80.
+    LOCAL PROC SaveCsv()
+        VAR iodev csv;
+        VAR bool isOpen:=FALSE;
+
+        Open "HOME:/corners.csv",csv\Write;
+        isOpen:=TRUE;
+        Write csv,"corner,x,y,z,j1,j2,j3,j4,j5,j6";
+        FOR i FROM 1 TO 4 DO
+            Write csv,NumToStr(i,0)
+                +","+NumToStr(ccCorner{i}.trans.x,4)
+                +","+NumToStr(ccCorner{i}.trans.y,4)
+                +","+NumToStr(ccCorner{i}.trans.z,4)\NoNewLine;
+            Write csv,","+NumToStr(ccJoint{i}.robax.rax_1,4)
+                +","+NumToStr(ccJoint{i}.robax.rax_2,4)
+                +","+NumToStr(ccJoint{i}.robax.rax_3,4)\NoNewLine;
+            Write csv,","+NumToStr(ccJoint{i}.robax.rax_4,4)
+                +","+NumToStr(ccJoint{i}.robax.rax_5,4)
+                +","+NumToStr(ccJoint{i}.robax.rax_6,4);
+        ENDFOR
+        Close csv;
+        TPWrite "Saved HOME:/corners.csv";
+    ERROR
+        TPWrite "ERROR: could not write corners.csv";
+        TPWrite "Corners are still stored in ccCorner.";
+        IF isOpen THEN
+            isOpen:=FALSE;
+            Close csv;
+        ENDIF
+        RETURN;
+    ENDPROC
+
+ENDMODULE

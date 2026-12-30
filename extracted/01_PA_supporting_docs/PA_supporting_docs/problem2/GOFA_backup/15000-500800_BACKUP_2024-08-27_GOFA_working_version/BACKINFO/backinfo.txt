@@ -1,0 +1,77 @@
+#
+# Generated backup file, do not edit.
+#
+# Originally at: /user/TEMP/backup.469238
+# 2024-08-27  13:18:17
+#
+>>SYSTEM_ID:
+15000-500800
+
+>>PRODUCTS_ID:
+RobotOS Version: 10.0.1
+RobotControl Version: 7.12.0
+Wizard Version: 1.5.2
+Robots Version: 1.12.0
+ASI Version: 1.0.8
+FlexPendantSoftwareUpdate Version: 1.13.0
+
+  RobotControl Base
+  3024-2 EtherNet/IP Adapter
+  3121-1 RW Add-In Prepared
+  3119-1 RobotStudio Connect
+  3106-1 World Zones
+  3113-1 Path Recovery
+  3107-1 Collision Detection
+  3150-1 Collision Avoidance
+  3116-1 FTP and SFTP client
+  3120-2 FlexPendant Essential App Package
+  3151-1 FlexPendant Program Package
+  3114-1 Multitasking
+  3124-1 Externally Guided Motion (EGM)
+  UDPUC Driver
+  3043-3 SafeMove Collaborative
+  3044-2 Keyless Mode Switch, 2 modes
+  Main computer M28.01
+  System without axis computer
+  Leadthrough
+  Safe Move Plug and Play
+  No Category 0
+  Motor Commutation
+  Service Info System
+  C30
+  C30 orig/notype
+  D7 (for CRB 15000)
+  Wizard
+  CRB 15000-5/0.95
+  ASI
+  FlexPendant App Package
+
+>>HOME:
+All public files and directories
+
+>>SYSPAR:
+SYS.cfg
+SIO.cfg
+PROC.cfg
+MMC.cfg
+MOC.cfg
+EIO.cfg
+
+
+
+>>TASK2: (T_ROB1,Wizard,)
+PROGMOD/M2_Teachching_PositionRecipe.modx @ 
+SYSMOD/GOFA_ASI_Procedures.sysx @ 
+PROGMOD/RMIT_HOME.modx @ 
+PROGMOD/M1_Data_NoEdit.modx @ 
+PROGMOD/Wizard_LoadData.modx @ 
+PROGMOD/M0_Funcion_General.modx @ 
+PROGMOD/M0_Funcion_Type.modx @ 
+SYSMOD/Wizard_Params.sysx @ 
+PROGMOD/Wizard.modx @ 
+
+>>TASK3: (T_GOFA_LED,,)
+SYSMOD/GOFA_Main.sysx @ 
+
+
+>>EOF:

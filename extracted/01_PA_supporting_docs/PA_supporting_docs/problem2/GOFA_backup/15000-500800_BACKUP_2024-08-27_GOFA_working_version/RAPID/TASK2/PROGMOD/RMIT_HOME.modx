@@ -1,0 +1,62 @@
+MODULE RMIT_HOME
+    ! Define the viapoint of the path
+    PERS robtarget J0:=[[126.0,128.0,100],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget J1:=[[126.0,128.0,-3.48],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget J2:=[[126.0,93.0,-3.48],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget J3:=[[116.0,80.0,-3.48],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget J4:=[[104.0,93.0,-3.48],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget J5:=[[104.0,93.0,20.0],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    
+    PERS robtarget Z_0:=[[159.0,127,20],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Z_1:=[[159.0,127,-3.48],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Z_2:=[[194.0,127,-3.48],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Z_3:=[[159.0,82.0,-3.48],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Z_4:=[[196.0,82.0,-3.48],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+    PERS robtarget Z_5:=[[196.0,82.0,10],[0.0197915,0.998036,0.0594276,-0.000234469],[0,1,-3,0],[9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
+
+    
+    PROC homing()
+        MoveJ home,Vhome,fine,tool0\WObj:=wobj0;
+        ! edit something here
+    ENDPROC
+    
+     PROC ready_to_write()
+        !MoveJ p_ready_to_write,Vhome,fine,tPen\WObj:=wobj0;
+        !MoveJ pP1_Approach,vWait,z10,tPen\WObj:=wobj_penVBOT;
+        MoveJ p_ready_to_write,vWait,fine,tPen\WObj:=wobj_penVBOT;
+    ENDPROC
+    
+    PROC RMIT_word_write()
+        MoveJ pP1_Approach,vWait,z10,tPen\WObj:=wobj_penVBOT;
+        MoveJ pP1_Wait,vWait,z10,tPen\WObj:=wobj_penVBOT;
+        text_R;
+        text_R2;
+        text_M;
+        text_I;
+        text_T;
+        MoveJ pP1_Wait,vWait,z10,tPen\WObj:=wobj_penVBOT;
+    ENDPROC
+    
+    PROC JZ_word_write()
+        MoveJ p_ready_to_write,vWait,fine,tPen\WObj:=wobj_penVBOT;
+        ! move to the upper position
+        MoveL J0,v100,fine,tPen\WObj:=wobj_penVBOT;
+        ! Start writing 
+        MoveL J1,v30,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL J2,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveC J3,J4,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL J5,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        
+        MoveJ Z_0,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL Z_1,v30,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL Z_2,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL Z_3,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL Z_4,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        MoveL Z_5,Vdraw,fine,tPen\WObj:=wobj_penVBOT;
+        
+        MoveJ p_ready_to_write,vWait,fine,tPen\WObj:=wobj_penVBOT;
+
+        
+    ENDPROC
+    
+ENDMODULE
